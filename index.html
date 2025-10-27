@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Interactive Logic Puzzle Grid for solving deduction puzzles">
+    <meta name="author" content="Your Name">
+    <title>Logic Puzzle Grid</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+        }
+        .controls {
+            margin: 20px auto;
+            max-width: 800px;
+            padding: 20px;
+            background-color: #f5f5f5;
+            border-radius: 5px;
+        }
+        .category-editor {
+            margin-bottom: 20px;
+        }
+        .category-editor h3 {
+            margin-bottom: 10px;
+        }
+        .category-group {
+            margin-bottom: 15px;
+            padding: 10px;
+            background-color: #fff;
+            border-radius: 3px;
+        }
+        .category-group input {
+            margin: 5px;
+            padding: 5px;
+        }
+        .category-name {
+            font-weight: bold;
+            width: 150px;
+        }
+        .item-input {
+            width: 120px;
+        }
+        button {
+            margin: 10px 5px;
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .grid-container {
+            overflow-x: auto;
+            display: inline-block;
+        }
+        table {
+            border-collapse: collapse;
+            margin: 20px auto;
+        }
+        th, td {
+            border: 1px solid #000;
+            padding: 10px;
+            text-align: center;
+        }
+        .main-category-header {
+            background-color: #000;
+            color: #fff;
+            font-weight: bold;
+            font-size: 16px;
+            padding: 12px;
+            border: 3px solid #000;
+        }
+        .sub-category-header {
+            background-color: #fff;
+            font-weight: normal;
+            font-size: 14px;
+            padding: 8px;
+            min-width: 60px;
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            border-bottom: 3px solid #000;
+        }
+        .row-main-category {
+            background-color: #000;
+            color: #fff;
+            font-weight: bold;
+            text-align: center;
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            padding: 12px 8px;
+            border: 3px solid #000;
+        }
+        .row-label {
+            background-color: #fff;
+            text-align: right;
+            font-weight: normal;
+            padding: 8px 12px;
+            border-right: 3px solid #000;
+        }
+        .spacer-column {
+            background-color: #fff;
+            border: none;
+            width: 10px;
+            padding: 0;
+        }
+        .cell {
+            cursor: pointer;
+            font-size: 20px;
+            user-select: none;
+            width: 60px;
+            height: 40px;
+            background-color: #fff;
+        }
+        .cell:hover {
+            background-color: #ffffcc;
+        }
+        .blocked {
+            background-color: #000;
+            cursor: default;
+        }
+        .blocked:hover {
+            background-color: #000;
+        }
+        .corner-cell {
+            background-color: #000;
+            border: 3px solid #000;
+        }
+        .section-end-col {
+            border-right: 3px solid #000 !important;
+        }
+        .section-end-row {
+            border-bottom: 3px solid #000 !important;
+        }
+    </style>
+</head>
+<body>
+    <h1>Logic Puzzle Grid</h1>
+    
+    <div class="controls">
+        <div class="category-editor">
+            <h3>Horizontal Categories (Top)</h3>
+            <div id="horizontalEditor"></div>
+        </div>
+        
+        <div class="category-editor">
+            <h3>Vertical Categories (Left)</h3>
+            <div id="verticalEditor"></div>
+        </div>
+        
+        <button onclick="regenerateGrid()">Update Grid</button>
+        <button onclick="resetGrid()">Reset Puzzle</button>
+    </div>
+    
+    <div class="grid-container">
+        <table id="puzzleGrid"></table>
+    </div>
+
+    <script>
+        // Default categories
+        let horizontalCategories = [
+            {
+                name: "Name",
+                items: ["Gillian", "Andrew", "Anne", "Delilah", "Mark"]
+            },
+            {
+                name: "Destination",
+                items: ["St Lucia", "France", "Fiji", "Japan", "Hawaii"]
+            },
+            {
+                name: "Perk",
+                items: ["1st Class Seat", "Personal Guide", "Chauffeur", "Health Retreat", "Fancy Hotel"]
+            },
+            {
+                name: "Trip Length",
+                items: ["2 weeks", "3 weeks", "1 month", "2 months", "3 months"]
+            }
+        ];
+
+        let verticalCategories = [
+            {
+                name: "Win",
+                items: ["$1,000,000", "$2,000,000", "$4,000,000", "$5,000,000", "$8,000,000"]
+            },
+            {
+                name: "Trip Length",
+                items: ["2 weeks", "3 weeks", "1 month", "2 months", "3 months"]
+            },
+            {
+                name: "Perk",
+                items: ["1st Class Seat", "Personal Guide", "Chauffeur", "Health Retreat", "Fancy Hotel"]
+            },
+            {
+                name: "Destination",
+                items: ["St Lucia", "France", "Fiji", "Japan", "Hawaii"]
+            }
+        ];
+
+        // Cell states: 0 = empty, 1 = checkmark, 2 = X
+        let cellStates = {};
+
+        function createCategoryEditor(categories, containerId) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            
+            categories.forEach((cat, catIdx) => {
+                const group = document.createElement('div');
+                group.className = 'category-group';
+                
+                const catInput = document.createElement('input');
+                catInput.type = 'text';
+                catInput.value = cat.name;
+                catInput.className = 'category-name';
+                catInput.id = `${containerId}-cat-${catIdx}`;
+                
+                group.appendChild(document.createTextNode('Category: '));
+                group.appendChild(catInput);
+                group.appendChild(document.createElement('br'));
+                
+                cat.items.forEach((item, itemIdx) => {
+                    const itemInput = document.createElement('input');
+                    itemInput.type = 'text';
+                    itemInput.value = item;
+                    itemInput.className = 'item-input';
+                    itemInput.id = `${containerId}-item-${catIdx}-${itemIdx}`;
+                    group.appendChild(itemInput);
+                });
+                
+                container.appendChild(group);
+            });
+        }
+
+        function readCategoriesFromEditor(containerId, categories) {
+            categories.forEach((cat, catIdx) => {
+                const catInput = document.getElementById(`${containerId}-cat-${catIdx}`);
+                if (catInput) cat.name = catInput.value;
+                
+                cat.items.forEach((item, itemIdx) => {
+                    const itemInput = document.getElementById(`${containerId}-item-${catIdx}-${itemIdx}`);
+                    if (itemInput) cat.items[itemIdx] = itemInput.value;
+                });
+            });
+        }
+
+        function regenerateGrid() {
+            readCategoriesFromEditor('horizontalEditor', horizontalCategories);
+            readCategoriesFromEditor('verticalEditor', verticalCategories);
+            cellStates = {};
+            initGrid();
+        }
+
+        function resetGrid() {
+            cellStates = {};
+            initGrid();
+        }
+
+        function initGrid() {
+            const table = document.getElementById('puzzleGrid');
+            table.innerHTML = '';
+            
+            // Create header row with horizontal category names
+            const headerRow = table.insertRow();
+            const cornerCell = document.createElement('td');
+            cornerCell.className = 'corner-cell';
+            cornerCell.rowSpan = 2;
+            headerRow.appendChild(cornerCell);
+            
+            horizontalCategories.forEach(cat => {
+                const th = document.createElement('th');
+                th.colSpan = cat.items.length;
+                th.textContent = cat.name;
+                th.className = 'main-category-header';
+                headerRow.appendChild(th);
+            });
+            
+            // Create sub-header row with horizontal item names
+            const subHeaderRow = table.insertRow();
+            
+            // Add spacer column in sub-header row
+            const spacerSubHeader = document.createElement('td');
+            spacerSubHeader.className = 'spacer-column';
+            subHeaderRow.appendChild(spacerSubHeader);
+            
+            let colCount = 0;
+            horizontalCategories.forEach((cat, catIdx) => {
+                cat.items.forEach((item, itemIdx) => {
+                    const th = document.createElement('th');
+                    th.textContent = item;
+                    th.className = 'sub-category-header';
+                    // Add bold border at end of each section
+                    if (itemIdx === cat.items.length - 1) {
+                        th.classList.add('section-end-col');
+                    }
+                    subHeaderRow.appendChild(th);
+                    colCount++;
+                });
+            });
+            
+            // Create grid rows with vertical categories
+            let rowIndex = 0;
+            verticalCategories.forEach((rowCat, catIndex) => {
+                rowCat.items.forEach((rowItem, itemIndex) => {
+                    const row = table.insertRow();
+                    
+                    // Add vertical category label (only on first item)
+                    if (itemIndex === 0) {
+                        const catCell = document.createElement('td');
+                        catCell.textContent = rowCat.name;
+                        catCell.className = 'row-main-category';
+                        catCell.rowSpan = rowCat.items.length;
+                        row.appendChild(catCell);
+                    }
+                    
+                    // Row label
+                    const labelCell = row.insertCell();
+                    labelCell.textContent = rowItem;
+                    labelCell.className = 'row-label';
+                    // Add bold border at end of each section
+                    if (itemIndex === rowCat.items.length - 1) {
+                        labelCell.classList.add('section-end-row');
+                    }
+                    
+                    // Create cells for each horizontal column
+                    let colIndex = 0;
+                    horizontalCategories.forEach((colCat, colCatIndex) => {
+                        colCat.items.forEach((colItem, colItemIndex) => {
+                            const cell = row.insertCell();
+                            
+                            // Determine which 4x4 section this cell is in
+                            const verticalSection = catIndex + 1; // 1-4
+                            const horizontalSection = colCatIndex + 1; // 1-4
+                            
+                            // Check if this section should be empty (white space)
+                            const emptySection = 
+                                (verticalSection === 2 && horizontalSection === 4) ||
+                                (verticalSection === 3 && horizontalSection === 3) ||
+                                (verticalSection === 3 && horizontalSection === 4) ||
+                                (verticalSection === 4 && horizontalSection === 2) ||
+                                (verticalSection === 4 && horizontalSection === 3) ||
+                                (verticalSection === 4 && horizontalSection === 4);
+                            
+                            if (emptySection) {
+                                cell.className = 'spacer-column';
+                                // Still add section borders where appropriate
+                                if (colItemIndex === colCat.items.length - 1) {
+                                    cell.style.borderRight = '3px solid #000';
+                                }
+                                if (itemIndex === rowCat.items.length - 1) {
+                                    cell.style.borderBottom = '3px solid #000';
+                                }
+                            } else {
+                                // Check if this should be a blocked cell
+                                // Block if the vertical category matches horizontal category AND items match
+                                let shouldBlock = false;
+                                if (rowCat.name === colCat.name && rowItem === colItem) {
+                                    shouldBlock = true;
+                                }
+                                
+                                if (shouldBlock) {
+                                    cell.className = 'blocked';
+                                } else {
+                                    cell.className = 'cell';
+                                    const cellId = `${rowIndex}-${colIndex}`;
+                                    cell.id = cellId;
+                                    cellStates[cellId] = cellStates[cellId] || 0;
+                                    
+                                    // Set initial display based on saved state
+                                    switch(cellStates[cellId]) {
+                                        case 1:
+                                            cell.textContent = '✓';
+                                            break;
+                                        case 2:
+                                            cell.textContent = '✗';
+                                            break;
+                                    }
+                                    
+                                    cell.onclick = function() {
+                                        toggleCell(cellId);
+                                    };
+                                }
+                                
+                                // Add bold borders at section ends
+                                if (colItemIndex === colCat.items.length - 1) {
+                                    cell.classList.add('section-end-col');
+                                }
+                                if (itemIndex === rowCat.items.length - 1) {
+                                    cell.classList.add('section-end-row');
+                                }
+                            }
+                            
+                            colIndex++;
+                        });
+                    });
+                    rowIndex++;
+                });
+            });
+        }
+
+        function toggleCell(cellId) {
+            const cell = document.getElementById(cellId);
+            cellStates[cellId] = (cellStates[cellId] + 1) % 3;
+            
+            switch(cellStates[cellId]) {
+                case 0:
+                    cell.textContent = '';
+                    break;
+                case 1:
+                    cell.textContent = '✓';
+                    break;
+                case 2:
+                    cell.textContent = '✗';
+                    break;
+            }
+        }
+
+        // Initialize editors and grid on page load
+        createCategoryEditor(horizontalCategories, 'horizontalEditor');
+        createCategoryEditor(verticalCategories, 'verticalEditor');
+        initGrid();
+    </script>
+</body>
+</html>
